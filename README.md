@@ -6,7 +6,7 @@ A read-only Windows browser for shared folders you already know and network driv
 
 ## Windows downloads
 
-Sign in to GitHub with access to this repository. Check **Settings > System > About > System type** if you're unsure which file to use.
+Choose the download that matches **Settings > System > About > System type**. No GitHub account is required.
 
 | Your PC | Installer | Portable |
 | --- | --- | --- |
@@ -17,7 +17,9 @@ Sign in to GitHub with access to this repository. Check **Settings > System > Ab
 - **Portable:** Extract the ZIP to a folder and run `LocalNetworkExplorer.exe`. No setup is required.
 
 The [latest release](https://github.com/rusty-win-tools/LocalNetworkExplorer/releases/latest) includes standalone executables and checksums.
-To check a download, compare its `Get-FileHash` result in PowerShell with the entry for that filename in `SHA256SUMS.txt`.
+To verify an MSI, ZIP or EXE, open PowerShell in your download folder and run
+`Get-FileHash .\LocalNetworkExplorer-windows-x64.msi -Algorithm SHA256`, replacing the filename with yours.
+Compare the hash with the entry for that filename in `SHA256SUMS.txt` from the same release.
 
 Use Windows 10 or 11 with access to your chosen shares. No administrator access is required.
 
@@ -48,6 +50,16 @@ Use Windows 10 or 11 with access to your chosen shares. No administrator access 
 - Folder reads run off the UI thread. **Cancel** or change pages to abandon a request. After 15 seconds you can retry; the last successful listing and navigation history are preserved. Windows may take longer to finish canceled operations. Up to three requests, including retiring workers, can be outstanding.
 - The list is a snapshot of up to 10,000 directory entries, not a recursive search. Unsupported or unreadable entries and truncation are reported. Sizes are logical file sizes in binary units; folders are not totaled. Times use the local clock. Listed reparse points are copy-only. Windows determines how it resolves explicitly entered paths, including redirected folders.
 - Use conventional UNC or mapped-drive paths, up to 4,096 UTF-16 units. Local drives, relative paths, URLs, device paths, wildcards, alternate streams and `.`/`..` components are unsupported. Some providers and Windows Explorer impose shorter limits. If access fails, check the path, Windows connection and folder permissions before retrying.
+
+## Worksets and offline guide
+
+Open **Worksets** from the sidebar or press **Ctrl+Alt+J**. Search page names,
+saved worksets and the built-in guide. Press Enter to open the first matching page.
+Choose **Build**, add pages in the order you use them, rearrange the steps and
+save a named workset. Reopen it under **Saved** and choose a step to go there.
+Press **Ctrl+Alt+J** again to pick up at the next step. A step changes the view;
+it never automatically runs a command. Up to 24 worksets are stored locally in
+`worksets.txt` alongside appearance settings.
 
 ## Build
 
