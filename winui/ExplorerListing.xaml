@@ -6,37 +6,48 @@
     <UserControl.Resources>
         <Style x:Key="SortableColumn" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
             <Setter Property="Padding" Value="0,4" />
+            <Setter Property="MinWidth" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{ThemeResource MutedBrush}" />
+        </Style>
+        <Style x:Key="ListingCell" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ListingNumber" TargetType="TextBlock" BasedOn="{StaticResource ListingCell}">
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
         </Style>
     </UserControl.Resources>
-    <Grid RowDefinitions="Auto,*" RowSpacing="6">
-        <Grid ColumnDefinitions="*,95,110,140" ColumnSpacing="8" Margin="16,0">
-            <Button x:Name="NameHeader" Content="Name" Style="{StaticResource SortableColumn}" />
-            <Button x:Name="TypeHeader" Content="Type" Grid.Column="1" Style="{StaticResource SortableColumn}" />
-            <Button x:Name="SizeHeader" Content="Size" Grid.Column="2" Style="{StaticResource SortableColumn}" />
-            <Button x:Name="DateHeader" Content="Modified" Grid.Column="3" Style="{StaticResource SortableColumn}" />
-        </Grid>
-        <ListView Grid.Row="1" x:Name="FolderEntries" SelectionMode="Single"
+    <Grid RowDefinitions="Auto,*" RowSpacing="3">
+        <Border Style="{StaticResource Inset}" Padding="12,1,14,1">
+            <Grid ColumnDefinitions="3.8*,1.1*,1.2*,1.9*" ColumnSpacing="12">
+                <Button x:Name="NameHeader" Content="Name" Style="{StaticResource SortableColumn}" />
+                <Button x:Name="TypeHeader" Content="Type" Grid.Column="1" Style="{StaticResource SortableColumn}" />
+                <Button x:Name="SizeHeader" Content="Size" Grid.Column="2" Style="{StaticResource SortableColumn}"
+                        HorizontalContentAlignment="Right" />
+                <Button x:Name="DateHeader" Content="Modified" Grid.Column="3" Style="{StaticResource SortableColumn}"
+                        HorizontalContentAlignment="Right" />
+            </Grid>
+        </Border>
+        <ListView Grid.Row="1" x:Name="FolderEntries" SelectionMode="Single" ItemContainerStyle="{StaticResource ResultItem}"
                   AutomationProperties.Name="Items in this mapped folder">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Padding" Value="16,6" />
-                </Style>
-            </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="local:SharedEntry">
-                    <Grid ColumnDefinitions="*,95,110,140" ColumnSpacing="8" AutomationProperties.Name="{x:Bind Name}">
+                    <Grid ColumnDefinitions="3.8*,1.1*,1.2*,1.9*" ColumnSpacing="12" AutomationProperties.Name="{x:Bind Description}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                            <FontIcon FontSize="16" Glyph="{x:Bind Glyph}" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"
+                            <FontIcon FontSize="16" Glyph="{x:Bind Glyph}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Name}" Style="{StaticResource ListingCell}"
                                        ToolTipService.ToolTip="{x:Bind Name}" />
                         </Grid>
-                        <TextBlock Grid.Column="1" Text="{x:Bind TypeLabel}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="2" Text="{x:Bind SizeLabel}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="3" Text="{x:Bind Modified}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind TypeLabel}" Style="{StaticResource ListingCell}"
+                                   Foreground="{ThemeResource MutedBrush}" ToolTipService.ToolTip="{x:Bind TypeLabel}" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind SizeLabel}" Style="{StaticResource ListingNumber}"
+                                   ToolTipService.ToolTip="{x:Bind SizeLabel}" />
+                        <TextBlock Grid.Column="3" Text="{x:Bind Modified}" Style="{StaticResource ListingNumber}"
+                                   Foreground="{ThemeResource MutedBrush}" ToolTipService.ToolTip="{x:Bind Modified}" />
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
