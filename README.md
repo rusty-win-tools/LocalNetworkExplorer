@@ -50,11 +50,18 @@ Use Windows 10 or 11 with access to your chosen shares. No administrator access 
 
 ## Privacy, access and limits
 
-- Startup reads local preferences and favorites only. It never restores a network session. No internet service or app account is required. Browsing needs network reachability and permission to the chosen folder. Open only trusted paths: Windows handles name resolution and may authenticate automatically with your Windows identity. The app does not take passwords, change permissions or install a service.
+- Startup reads local preferences and favorites. It never restores a network session. Only optional update checks contact GitHub. No internet service or app account is required. Browsing needs network reachability and permission to the chosen folder. Open only trusted paths: Windows handles name resolution and may authenticate automatically with your Windows identity. The app does not take passwords, change permissions or install a service.
 - Saved paths are plain text in `%LOCALAPPDATA%\Rusty\LocalNetworkExplorer.WinUI\favorites.json` (up to 64). Appearance and a session lock are stored in the same folder. Back/forward history and listings are in memory only. Drive-letter favorites follow the current Windows mapping. Windows Explorer and clipboard history may retain paths you send to them.
 - Folder reads run off the UI thread. **Cancel** or change pages to abandon a request. After 15 seconds you can retry; the last successful listing and navigation history are preserved. Windows may take longer to finish canceled operations. Up to three requests, including retiring workers, can be outstanding.
 - The list is a snapshot of up to 10,000 directory entries, not a recursive search. Unsupported or unreadable entries and truncation are reported. Sizes are logical file sizes in binary units; folders are not totaled. Times use the local clock. Listed reparse points are copy-only. Windows determines how it resolves explicitly entered paths, including redirected folders.
 - Use conventional UNC or mapped-drive paths, up to 4,096 UTF-16 units. Local drives, relative paths, URLs, device paths, wildcards, alternate streams and `.`/`..` components are unsupported. Some providers and Windows Explorer impose shorter limits. If access fails, check the path, Windows connection and folder permissions before retrying.
+
+## App updates
+
+**App updates > Check for updates** compares this copy with the latest stable release on GitHub.
+Turn on **Check automatically** for daily checks while the app is open and an in-app notice for each new version.
+Checks are optional and off by default. They request only this app's public release address, never upload
+your files or install anything. Check preferences and results are saved locally.
 
 ## Worksets and offline guide
 
