@@ -30,6 +30,7 @@ public sealed partial class SharedEntry
     public string TypeLabel { get; }
     public string Glyph => Kind switch { "folder" => "\uE8B7", "link" => "\uE71B", _ => "\uE7C3" };
     public string SizeLabel => Bytes is ulong size ? Size(size) : "—";
+    public string Description => $"{Name}   ·   {(Kind == "link" ? "Link — copy only" : Bytes is ulong size ? $"{size:N0} bytes" : TypeLabel)}   ·   {Modified}";
 
     internal static string Size(ulong bytes)
     {

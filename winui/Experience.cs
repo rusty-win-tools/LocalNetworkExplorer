@@ -28,11 +28,12 @@ public sealed partial class MainWindow
         return stack;
     }
 
-    private static StackPanel ExplorerRow(params UIElement[] children)
+    private static TextBlock ExplorerNote(string text = "")
     {
-        var row = ExplorerStack(children);
-        row.Orientation = Orientation.Horizontal;
-        return row;
+        var note = Caption(text);
+        note.TextWrapping = TextWrapping.Wrap;
+        note.TextTrimming = TextTrimming.None;
+        return note;
     }
 
     private static TextBlock ExplorerText(string text = "") => new()
@@ -53,16 +54,18 @@ public sealed partial class MainWindow
 
     private void BuildPages()
     {
-        var page = new Grid { RowSpacing = 10 };
-        var back = IconButton("\uE72B", "Back");
-        var forward = IconButton("\uE72A", "Forward");
-        var up = IconButton("\uE74A", "Parent folder");
-        var refresh = IconButton("\uE72C", "Refresh folder");
+        var page = new ScrollViewer();
+        var back = IconButton("\uE72B", "Back (Alt+Left)");
+        var forward = IconButton("\uE72A", "Forward (Alt+Right)");
+        var up = IconButton("\uE74A", "Parent folder (Alt+Up)");
+        var refresh = IconButton("\uE72C", "Refresh folder (F5)");
         var star = IconButton("\uE734", "Save open folder as favorite");
+        var go = new Button { Content = "Go", Style = StyleFor("AccentButtonStyle") };
         var address = new TextBox { PlaceholderText = @"Mapped folder, e.g. Z:\Projects", MaxLength = 4096 };
         AutomationProperties.SetName(address, "Mapped folder address");
+        ToolTipService.SetToolTip(address, "Focus the folder address (Ctrl+L)");
         var crumbs = new BreadcrumbBar();
-        var filter = new TextBox { PlaceholderText = "Filter these names", MaxLength = 255, MinWidth = 110 };
+        var filter = new TextBox { PlaceholderText = "Filter these names (Ctrl+F)", MaxLength = 255 };
         AutomationProperties.SetName(filter, "Filter this folder by name");
         var folders = new CheckBox { Content = "Folders only" };
         var column = new ComboBox { ItemsSource = new[] { "Name", "Type", "Size", "Modified" }, SelectedIndex = 0 };
@@ -71,39 +74,57 @@ public sealed partial class MainWindow
         var listing = new ExplorerListing();
         var headers = listing.Headers;
         var rows = listing.Rows;
-        var empty = ExplorerText("Enter a trusted mapped address or drop one folder to fill the address bar. Choose Go to browse.");
-        empty.HorizontalAlignment = HorizontalAlignment.Center;
-        empty.VerticalAlignment = VerticalAlignment.Center;
+        var empty = new ContentControl
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top,
+            Content = RustyUi.Empty("\uE8B7", "Open a mapped folder",
+                "Enter a trusted address or drop one folder above, then choose Go. Use Mapped drives to check Windows drive letters without browsing a folder.")
+        };
+        var noItems = RustyUi.Empty("\uE8B7", "No supported items here",
+            "Refresh to check for changes, or use the breadcrumbs to choose another folder.");
+        var noMatches = RustyUi.Empty("\uE721", "No items match",
+            "Clear the name filter or turn off Folders only to see more of this folder.");
         var detail = ExplorerText();
         detail.MaxLines = 2;
         detail.TextTrimming = TextTrimming.CharacterEllipsis;
-        var count = Caption("");
-        var note = ExplorerText();
+        var count = ExplorerNote();
+        var note = ExplorerNote();
         var browseProgress = new ProgressBar { IsIndeterminate = true };
         var drivesProgress = new ProgressBar { IsIndeterminate = true };
+        AutomationProperties.SetName(browseProgress, "Waiting for Windows");
+        AutomationProperties.SetName(drivesProgress, "Reading mapped drives");
         var driveStatus = ExplorerText("List existing Windows mappings. This does not list the contents of any share.");
-        var directoryStatus = Caption("");
+        var directoryStatus = ExplorerNote();
         var driveResults = ExplorerStack();
         var favoriteResults = ExplorerStack();
-        var favoriteStatus = ExplorerText();
-        var favoriteInput = new TextBox { Header = "Save a mapped folder without opening it", PlaceholderText = @"Z:\Projects", MaxLength = 4096 };
+        var favoriteStatus = ExplorerNote();
+        var favoriteEmpty = RustyUi.Empty("\uE734", "No favorites yet", "Save a mapped folder above or use the star in Browse.");
+        var favoriteInput = new TextBox { Header = "Mapped folder address", PlaceholderText = @"Z:\Projects", MaxLength = 4096 };
         var favoriteSearch = new TextBox { PlaceholderText = "Filter saved and recent paths", MaxLength = 255 };
         AutomationProperties.SetName(favoriteSearch, "Filter saved and recent paths");
         var recentResults = ExplorerStack();
-        var imported = new ListView { MaxHeight = 205, SelectionMode = ListViewSelectionMode.Single };
+        var recentStatus = ExplorerNote();
+        var recentEmpty = RustyUi.Empty("\uE81C", "No recent folders", "Only folders opened in this session appear here.");
+        var imported = new ListView
+        {
+            MaxHeight = 205, SelectionMode = ListViewSelectionMode.Single, ItemContainerStyle = StyleFor("ResultItem")
+        };
         AutomationProperties.SetName(imported, "Mapped folder addresses to review");
         var importDetail = ExplorerText();
+        var importStatus = ExplorerNote();
         var importReview = ExplorerStack();
         var browseError = new InfoBar { Severity = InfoBarSeverity.Error };
         var drivesError = new InfoBar { Severity = InfoBarSeverity.Error };
         var controls = ExplorerStack();
         var next = IconButton("\uE76C", "Next page");
         var previous = IconButton("\uE76B", "Previous page");
+        var footer = ExplorerStack();
         var open = new Button { Content = "Open folder", Style = StyleFor("AccentButtonStyle") };
         var copy = new Button { Content = "Copy folder" };
         var reveal = new Button { Content = "Show in Explorer" };
         var cancel = new Button { Content = "Cancel" };
         var cancelDrives = new Button { Content = "Cancel" };
+        var pending = Row(directoryStatus, browseProgress, cancel);
         var drivePage = new ScrollViewer();
         var favoritesPage = new ScrollViewer();
         string current = "";
@@ -120,7 +141,7 @@ public sealed partial class MainWindow
             bool saved = IsSaved(current);
             string label = saved ? "Remove folder from favorites" : "Save folder as favorite";
             ((FontIcon)star.Content).Glyph = saved ? "\uE735" : "\uE734";
-            ToolTipService.SetToolTip(star, label);
+            ToolTipService.SetToolTip(star, $"{label} (Ctrl+D)");
             AutomationProperties.SetName(star, label);
         }
 
@@ -131,8 +152,7 @@ public sealed partial class MainWindow
             copy.Content = selected == null ? "Copy folder" : "Copy path";
             copy.IsEnabled = !busy && current.Length > 0;
             reveal.IsEnabled = !busy && selected is { Kind: not "link" };
-            detail.Text = selected == null ? current :
-                $"{selected.Name}   ·   {(selected.Kind == "link" ? "Link — copy only" : selected.Bytes is ulong bytes ? $"{bytes:N0} bytes" : "Folder")}   ·   {selected.Modified}";
+            detail.Text = selected?.Description ?? current;
             ToolTipService.SetToolTip(detail, detail.Text);
         }
 
@@ -141,16 +161,18 @@ public sealed partial class MainWindow
             busy = reading;
             bool browsing = reading && requestPage == 0;
             bool mapping = reading && requestPage == 2;
-            browseProgress.Visibility = directoryStatus.Visibility = cancel.Visibility = ShowIf(browsing);
+            pending.Visibility = ShowIf(browsing);
             drivesProgress.Visibility = cancelDrives.Visibility = ShowIf(mapping);
-            address.IsEnabled = !reading;
+            address.IsEnabled = go.IsEnabled = crumbs.IsEnabled = !reading;
             back.IsEnabled = !reading && canBack;
             forward.IsEnabled = !reading && canForward;
             up.IsEnabled = !reading && canUp;
             refresh.IsEnabled = star.IsEnabled = !reading && current.Length > 0;
             foreach (var header in headers) header.IsEnabled = refresh.IsEnabled;
-            controls.Visibility = crumbs.Visibility = ShowIf(current.Length > 0);
+            footer.Visibility = controls.Visibility = crumbs.Visibility = ShowIf(current.Length > 0);
+            listing.Visibility = ShowIf(current.Length > 0 && total > 0);
             filter.IsEnabled = column.IsEnabled = folders.IsEnabled = descending.IsEnabled = !reading;
+            previous.Visibility = next.Visibility = ShowIf(total > pageSize);
             previous.IsEnabled = !reading && offset > 0;
             next.IsEnabled = !reading && offset + pageSize < total;
             UpdateSelection();
@@ -181,6 +203,8 @@ public sealed partial class MainWindow
                 {
                     string order = column.SelectedIndex == i ? descending.IsChecked == true ? " ↓" : " ↑" : "";
                     headers[i].Content = $"{column.Items[i]}{order}";
+                    string direction = column.SelectedIndex != i ? "" : descending.IsChecked == true ? ", descending" : ", ascending";
+                    AutomationProperties.SetName(headers[i], $"Sort by {column.Items[i]}{direction}");
                 }
                 var files = data.GetProperty("rows").EnumerateArray().Select(item => new SharedEntry(item)).ToArray();
                 rows.ItemsSource = files;
@@ -189,7 +213,6 @@ public sealed partial class MainWindow
                     int selected = data.GetProperty("selected").GetInt32();
                     rows.SelectedIndex = Array.FindIndex(files, item => item.Id == selected);
                 }
-                if (files.Length > 0) rows.ScrollIntoView(rows.SelectedItem ?? files[0]);
                 offset = data.GetProperty("start").GetInt32();
                 pageSize = data.GetProperty("page").GetInt32();
                 total = data.GetProperty("visible").GetInt32();
@@ -198,11 +221,12 @@ public sealed partial class MainWindow
                 note.Text = (truncated ? "Only the first 10,000 entries were read. " : "") +
                     (skipped > 0 ? $"{skipped:N0} unreadable or unsupported items skipped." : "");
                 note.Visibility = ShowIf(note.Text.Length > 0);
-                empty.Text = data.GetProperty("total").GetInt32() == 0 ? "No supported items in this folder." : "No items match this filter.";
+                if (total == 0) empty.Content = data.GetProperty("total").GetInt32() == 0 ? noItems : noMatches;
                 empty.Visibility = ShowIf(total == 0);
                 var range = total == 0 ? "0 items" : $"{offset + 1:N0}–{offset + files.Length:N0} of {total:N0}";
                 count.Text = $"{range}    ·    {SharedEntry.Size(data.GetProperty("bytes").GetUInt64())} in files";
                 State(busy);
+                if (files.Length > 0) rows.ScrollIntoView(rows.SelectedItem ?? files[0]);
             }
             finally { rendering = false; }
         }
@@ -307,12 +331,22 @@ public sealed partial class MainWindow
 
         bool Unreviewed() => importPaths.Any(path => !IsSaved(path));
 
+        void ImportSelection()
+        {
+            string addressToReview = imported.SelectedItem as string ?? "";
+            importDetail.Text = addressToReview;
+            int remaining = importPaths.Count(path => !IsSaved(path));
+            importStatus.Text = $"{importPaths.Length} addresses   ·   {remaining} not yet saved" +
+                (IsSaved(addressToReview) ? "   ·   Selection already saved" : "");
+        }
+
         void ShowImport(string[] paths)
         {
             importPaths = paths;
             imported.ItemsSource = paths;
             imported.SelectedIndex = paths.Length > 0 ? 0 : -1;
             importReview.Visibility = ShowIf(paths.Length > 0);
+            ImportSelection();
         }
 
         async Task ReviewFavoritesFile(string[] paths)
@@ -360,18 +394,22 @@ public sealed partial class MainWindow
         void ShowDrives(JsonElement drives)
         {
             driveResults.Children.Clear();
-            driveStatus.Text = drives.GetArrayLength() == 0 ? "No network drives are mapped in Windows." :
-                $"{drives.GetArrayLength()} mappings. Letters follow the current Windows assignment.";
+            int mappings = drives.GetArrayLength();
+            driveStatus.Text = mappings == 0 ? "No network drives are mapped. Check the mappings in Windows, then try again." :
+                $"{mappings} {(mappings == 1 ? "mapping" : "mappings")}. Letters follow the current Windows assignment.";
+            var tiles = new List<FrameworkElement>();
             foreach (var item in drives.EnumerateArray())
             {
                 string root = Field(item, "root"), remote = Field(item, "remote");
-                var pane = ExplorerStack(Heading(root), ExplorerText(remote.Length == 0 ? "Disconnected. Reconnect in Windows first." : remote));
-                var buttons = ExplorerRow(ActionButton("Copy drive path", () => { CopyLocation(root); return Task.CompletedTask; }));
+                var heading = RustyUi.Toolbar(Heading(root), RustyUi.Badge(remote.Length == 0 ? "Disconnected" : "Mapped"));
+                var pane = ExplorerStack(heading, ExplorerText(remote.Length == 0 ? "Reconnect in Windows before browsing this drive." : remote));
+                var buttons = RustyUi.Toolbar(ActionButton("Copy drive path", () => { CopyLocation(root); return Task.CompletedTask; }));
                 if (remote.Length > 0) buttons.Children.Insert(0, ActionButton("Open drive", () => Visit(root), true));
                 buttons.Children.Add(ActionButton("Save as favorite", () => Favorites(root, true)));
                 pane.Children.Add(buttons);
-                driveResults.Children.Add(Card(pane));
+                tiles.Add(Card(pane));
             }
+            if (tiles.Count > 0) driveResults.Children.Add(RustyUi.Tiles(tiles, 350, 3));
         }
 
         async Task Poll()
@@ -421,27 +459,65 @@ public sealed partial class MainWindow
             finally { polling = false; }
         }
 
-        void DisplayPlaces()
+        Border Place(string path, bool recent)
+        {
+            var copyPath = IconButton("\uE8C8", "Copy path");
+            copyPath.Click += async (_, _) => await GuardAsync(() =>
+            {
+                CopyLocation(path);
+                return Task.CompletedTask;
+            });
+            var fill = ActionButton("Use address", () => PrepareAddress([path]));
+            ToolTipService.SetToolTip(fill, "Fill the Browse address bar without opening the folder");
+            var actions = RustyUi.Toolbar(fill, copyPath);
+            if (!recent)
+            {
+                actions.Children.Insert(0, ActionButton("Open", () => Visit(path)));
+                var remove = IconButton("\uE74D", "Remove favorite");
+                remove.Click += async (_, _) => await GuardAsync(() => Favorites(path, false));
+                actions.Children.Add(remove);
+            }
+            else if (!IsSaved(path)) actions.Children.Add(ActionButton("Save as favorite", () => Favorites(path, true)));
+            else actions.Children.Add(RustyUi.Badge("Saved"));
+            var entry = RustyUi.Inset(ExplorerStack(ExplorerText(path), actions));
+            entry.Tag = path;
+            AutomationProperties.SetName(entry, path);
+            return entry;
+        }
+
+        void FilterPlaces()
         {
             string search = favoriteSearch.Text.Trim();
+            int Apply(StackPanel entries)
+            {
+                int visible = 0;
+                foreach (FrameworkElement entry in entries.Children)
+                {
+                    bool matches = entry.Tag is string path && path.Contains(search, StringComparison.OrdinalIgnoreCase);
+                    entry.Visibility = ShowIf(matches);
+                    if (matches) visible++;
+                }
+                return visible;
+            }
+            int favorites = Apply(favoriteResults), recent = Apply(recentResults);
+            favoriteStatus.Visibility = ShowIf(savedPaths.Length > 0);
+            recentStatus.Visibility = ShowIf(recentPaths.Length > 0);
+            favoriteEmpty.Visibility = ShowIf(savedPaths.Length == 0);
+            recentEmpty.Visibility = ShowIf(recentPaths.Length == 0);
+            favoriteStatus.Text = favorites == 0 ? "No matching favorites. Clear the filter to see all saved paths." :
+                $"{favorites} of {savedPaths.Length} saved paths   ·   64 maximum";
+            recentStatus.Text = recent == 0 ? "No matching recent folders. Clear the filter to see all recent paths." :
+                $"{recent} of {recentPaths.Length} folders opened this session";
+        }
+
+        void DisplayPlaces()
+        {
             favoriteResults.Children.Clear();
             recentResults.Children.Clear();
-            foreach (string path in savedPaths.Where(p => p.Contains(search, StringComparison.OrdinalIgnoreCase)))
-                favoriteResults.Children.Add(Card(ExplorerStack(ExplorerText(path), ExplorerRow(
-                    ActionButton("Open", () => Visit(path), true),
-                    ActionButton("Use address", () => PrepareAddress([path])),
-                    ActionButton("Copy path", () => { CopyLocation(path); return Task.CompletedTask; }),
-                    ActionButton("Remove", () => Favorites(path, false))))));
-            favoriteStatus.Text = savedPaths.Length == 0 ? "No saved folders. Add an address or use the star in Browse." :
-                $"{favoriteResults.Children.Count} of {savedPaths.Length} saved paths · 64 maximum. Drive letters follow the current mapping.";
-            foreach (string path in recentPaths.Where(p => p.Contains(search, StringComparison.OrdinalIgnoreCase)))
-            {
-                var buttons = ExplorerRow(ActionButton("Use address", () => PrepareAddress([path])),
-                    ActionButton("Copy path", () => { CopyLocation(path); return Task.CompletedTask; }));
-                if (!IsSaved(path)) buttons.Children.Add(ActionButton("Save as favorite", () => Favorites(path, true)));
-                recentResults.Children.Add(Card(ExplorerStack(ExplorerText(path), buttons)));
-            }
-            if (recentResults.Children.Count == 0) recentResults.Children.Add(Caption("No matching folders opened this session."));
+            foreach (string path in savedPaths) favoriteResults.Children.Add(Place(path, false));
+            foreach (string path in recentPaths) recentResults.Children.Add(Place(path, true));
+            FilterPlaces();
+            ImportSelection();
             DisplayStar();
         }
 
@@ -610,6 +686,7 @@ public sealed partial class MainWindow
         }
         requestTimer.Tick += async (_, _) => await GuardAsync(Poll);
         filterTimer.Tick += async (_, _) => { filterTimer.Stop(); await GuardAsync(() => Filter()); };
+        go.Click += async (_, _) => await GuardAsync(() => Visit(address.Text));
         cancel.Click += async (_, _) => await GuardAsync(Cancel);
         cancelDrives.Click += async (_, _) => await GuardAsync(Cancel);
         back.Click += async (_, _) => await GuardAsync(() => Travel("back"));
@@ -624,28 +701,42 @@ public sealed partial class MainWindow
         reveal.Click += async (_, _) => await GuardAsync(Reveal);
         var clearFilter = IconButton("\uE894", "Clear filters");
         clearFilter.Click += (_, _) => { folders.IsChecked = false; filter.Text = ""; QueueFilter(); };
-        controls.Children.Add(Row(column, filter, ExplorerRow(folders, descending, clearFilter)));
+        var searchRow = Row(new FontIcon { Glyph = "\uE721", FontSize = 15 }, filter, clearFilter);
+        controls.Children.Add(RustyUi.Pair(searchRow, RustyUi.Toolbar(folders, column, descending), 620));
         note.Visibility = Visibility.Collapsed;
-        var navigation = Row(ExplorerRow(back, forward, up, refresh), address, ExplorerRow(ActionButton("Go", () => Visit(address.Text), true), star));
-        var top = ExplorerStack(navigation, crumbs, controls, browseProgress, browseError, note);
+        var navigation = Row(RustyUi.Toolbar(back, forward, up, refresh), address, RustyUi.Toolbar(go, star));
+        var top = ExplorerStack(navigation, pending, crumbs, controls, browseError, note);
+        top.Spacing = 6;
         var center = new Grid();
         center.Children.Add(listing);
         center.Children.Add(empty);
-        var footer = ExplorerStack(ExplorerRow(directoryStatus, cancel), detail, Row(ExplorerRow(previous, next), count, ExplorerRow(open, copy, reveal)));
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.RowDefinitions.Add(new RowDefinition());
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var resultActions = RustyUi.Toolbar(open, copy, reveal);
+        resultActions.HorizontalAlignment = HorizontalAlignment.Right;
+        footer.Spacing = 5;
+        footer.Children.Add(detail);
+        footer.Children.Add(RustyUi.Pair(RustyUi.Toolbar(previous, next, count), resultActions, 655, .9));
+        var browser = new Grid { RowSpacing = 9 };
+        browser.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        browser.RowDefinitions.Add(new RowDefinition());
+        browser.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(center, 1);
         Grid.SetRow(footer, 2);
-        page.Children.Add(top);
-        page.Children.Add(center);
-        page.Children.Add(footer);
-        favoriteSearch.TextChanged += (_, _) => DisplayPlaces();
+        browser.Children.Add(top);
+        browser.Children.Add(center);
+        browser.Children.Add(footer);
+        page.Content = browser;
+        void FitBrowser(object sender, SizeChangedEventArgs args) =>
+            browser.Height = Math.Max(page.ActualHeight, top.ActualHeight + footer.ActualHeight + 175);
+        page.SizeChanged += FitBrowser;
+        top.SizeChanged += FitBrowser;
+        footer.SizeChanged += FitBrowser;
+
+        favoriteSearch.TextChanged += (_, _) => FilterPlaces();
         string ChosenImport() => imported.SelectedItem as string ?? throw new InvalidOperationException("Select an address first.");
-        imported.SelectionChanged += (_, _) => importDetail.Text = imported.SelectedItem as string ?? "";
+        imported.SelectionChanged += (_, _) => ImportSelection();
         importReview.Visibility = Visibility.Collapsed;
-        importReview.Children.Add(Card(ExplorerStack(Heading("Review imported addresses"), imported, importDetail,
-            ExplorerRow(ActionButton("Save selected", () => Favorites(ChosenImport(), true), true),
+        importReview.Children.Add(Card(ExplorerStack(Heading("Review imported addresses"), importStatus, imported,
+            RustyUi.Inset(importDetail), RustyUi.Toolbar(ActionButton("Save selected", () => Favorites(ChosenImport(), true), true),
                 ActionButton("Use address", () => PrepareAddress([ChosenImport()])),
                 ActionButton("Dismiss list", async () =>
                 {
@@ -664,25 +755,36 @@ public sealed partial class MainWindow
             if (!args.DataView.Contains(StandardDataFormats.StorageItems)) return;
             await GuardAsync(async () => await ReviewFavoritesFile((await args.DataView.GetStorageItemsAsync()).Select(item => item.Path).ToArray()));
         };
-        favoritesPage.Content = ExplorerStack(importReview, Card(ExplorerStack(favoriteInput,
-            ExplorerText("Paths are stored locally as plain text. Saving does not test access or reconnect a drive."),
-            ExplorerRow(ActionButton("Save favorite", () => Favorites(favoriteInput.Text, true), true), ActionButton("Reload", () => Show(1)),
-                ActionButton("Review favorites file", async () =>
-                {
-                    if (await OpenFileAsync(".json") is { } file) await ReviewFavoritesFile([file]);
-                })),
-            ExplorerText("Choose or drop one local favorites.json file with up to 64 mapped addresses (1 MiB maximum). Review and save addresses individually."))),
-            favoriteSearch, favoriteStatus, favoriteResults, Heading("Recent folders · this session"),
-            ActionButton("Clear recent list", async () =>
+        var addFavorite = Card(ExplorerStack(favoriteInput,
+            ExplorerNote("Paths are stored locally as plain text. Saving does not test access or reconnect a drive. Drive letters follow the current mapping."),
+            ActionButton("Save favorite", () => Favorites(favoriteInput.Text, true), true)));
+        var importFavorite = Card(ExplorerStack(Heading("Import addresses"),
+            ExplorerNote("Choose or drop one local favorites.json file with up to 64 mapped addresses (1 MiB maximum). Review and save addresses individually."),
+            ActionButton("Review favorites file", async () =>
             {
-                if (recentPaths.Length == 0 || !await ConfirmAsync("Clear recent folders?", "Favorites and the Back and Forward buttons will not change.", "Clear")) return;
-                await CallAsync(new { op = "clearRecent", confirmed = true });
-                recentPaths = [];
-                DisplayPlaces();
-            }), recentResults);
-        drivePage.Content = ExplorerStack(Card(ExplorerStack(Heading("Windows drive assignments"), driveStatus, drivesProgress, drivesError,
-            ExplorerRow(ActionButton("List drives", () => Read(new { op = "drives" }, 2), true), cancelDrives),
-            ExplorerText("Open only trusted paths. Windows may use your signed-in identity for access. This preview never creates mappings."))), driveResults);
+                if (await OpenFileAsync(".json") is { } file) await ReviewFavoritesFile([file]);
+            })));
+        var clearRecent = ActionButton("Clear recent list", async () =>
+        {
+            if (recentPaths.Length == 0 || !await ConfirmAsync("Clear recent folders?", "Favorites and the Back and Forward buttons will not change.", "Clear")) return;
+            await CallAsync(new { op = "clearRecent", confirmed = true });
+            recentPaths = [];
+            DisplayPlaces();
+        });
+        var savedPlaces = ExplorerStack(RustyUi.Toolbar(Heading("Saved folders"), ActionButton("Reload", () => Show(1))),
+            favoriteStatus, favoriteEmpty, favoriteResults);
+        var recentPlaces = ExplorerStack(RustyUi.Toolbar(Heading("Recent folders"), clearRecent),
+            recentStatus, recentEmpty, recentResults);
+        favoritesPage.Content = ExplorerStack(importReview, RustyUi.Pair(addFavorite, importFavorite, 675),
+            favoriteSearch, RustyUi.Pair(savedPlaces, recentPlaces, 710));
+        FilterPlaces();
+        var listDrives = ActionButton("List drives", () => Read(new { op = "drives" }, 2), true);
+        ToolTipService.SetToolTip(listDrives, "Refresh mapped drives (F5)");
+        drivePage.Content = ExplorerStack(Card(ExplorerStack(
+            RustyUi.Pair(driveStatus, RustyUi.Toolbar(listDrives, cancelDrives), 645, 2.2),
+            drivesProgress, drivesError,
+            ExplorerNote("Open only trusted paths. Windows may use your signed-in identity for access. Explorer never creates mappings."))),
+            driveResults);
         CanClosePreviewAsync = async () =>
         {
             if (savingFavorite || readingFavorites) return false;
